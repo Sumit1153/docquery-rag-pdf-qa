@@ -1,6 +1,6 @@
 import math
 import pytest
-from app.repository import SCHEMA, as_vector
+from app.repository import as_vector, schema_sql
 
 
 def test_3072_dimensions():
@@ -21,6 +21,7 @@ def test_nonfinite_rejected(bad):
 
 
 def test_schema_has_vector_and_page_metadata():
-    assert "VECTOR(3072)" in SCHEMA
-    assert "page_number INTEGER" in SCHEMA
-    assert "ON DELETE CASCADE" in SCHEMA
+    sql = schema_sql(768)
+    assert "VECTOR(768)" in sql and "{" not in sql
+    assert "page_number INTEGER" in sql
+    assert "ON DELETE CASCADE" in sql

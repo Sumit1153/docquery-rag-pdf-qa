@@ -21,6 +21,7 @@ Long PDFs are difficult to search manually. DocQuery finds **semantically releva
 - **3072-dimensional Gemini embeddings** — `gemini-embedding-001` for both document and query vectors, using task-specific embedding settings.
 - **SQL vector search** — PostgreSQL + pgvector, cosine-distance `<=>`, top **3** passages, optional per-document filter.
 - **Cited answers** — excerpt markers `[1]`, `[2]`, `[3]` and structured sources including **filename, page, text snippet and similarity**.
+- **Optional Self-RAG-style checks** (`SELF_RAG=true`) — grades passages, checks that the answer is supported, rewrites the query and retries within a limit, then declines. Uses prompted checks, not the paper's trained reflection tokens.
 - **Document management** — list documents, skip exact duplicates using SHA-256, delete document and its chunks.
 - **FastAPI REST endpoints** — automatic interactive `/docs` API documentation.
 - **Browser interface** — PDF drag/drop, searchable document list, document selection, cited answer cards and status messages.
@@ -43,7 +44,20 @@ flowchart LR
 
 The system **retains extracted text and embeddings**, not uploaded PDF binaries. Read [detailed architecture and tradeoffs](docs/ARCHITECTURE.md).
 
-## Quick start (Windows, easiest: Docker Desktop)
+## Run locally with no API key (Ollama)
+
+Install [Ollama](https://ollama.com/download) and Docker Desktop, start both, then run:
+
+```powershell
+ollama pull llama3.2:3b
+ollama pull nomic-embed-text
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Open **http://127.0.0.1:8000**. PDF text stays on your computer. Ollama uses 768-dimension embeddings and Gemini uses 3,072, so saved PDFs do not carry over. When you switch, `docker compose down -v` clears the database, **deleting all saved PDFs**.
+
+## Quick start with Gemini (Windows, Docker Desktop)
 
 Prerequisites: **Docker Desktop** running; a **Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey). API access and quota depend on your account and may have a cost.
 
@@ -54,7 +68,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-In Notepad set `GEMINI_API_KEY=your_actual_key`. Save. Then run:
+In Notepad set `MODEL_PROVIDER=gemini` and `GEMINI_API_KEY=your_actual_key`. Save. Then run:
 
 ```powershell
 docker compose up --build
@@ -69,7 +83,7 @@ Open **http://127.0.0.1:8000** (dashboard) or **http://127.0.0.1:8000/docs** (RE
 ```powershell
 Copy-Item .env.example .env
 notepad .env
-# Set GEMINI_API_KEY, save, then:
+# Choose MODEL_PROVIDER, save, then:
 docker compose up -d db
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt

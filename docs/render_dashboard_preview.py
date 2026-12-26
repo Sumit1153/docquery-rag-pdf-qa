@@ -12,7 +12,7 @@ css = (ROOT / "static" / "styles.css").read_text()
 css = css.split("\n", 1)[1]  # Skip Google Fonts import for offline preview
 script = (ROOT / "static" / "app.js").read_text()
 ID = "00000000-0000-0000-0000-000000000001"
-health = {"status": "ok", "database": "connected", "gemini_configured": True}
+health = {"status": "ok", "database": "connected", "provider": "gemini", "model_ready": True, "model_problem": ""}
 docs = [{"id": ID, "filename": "team_handbook.pdf", "page_count": 2, "chunk_count": 2, "created_at": "2026-11-21T00:00:00Z"}]
 answer = {
     "answer": "Employees may work remotely three days per week. They are expected onsite for the remaining two days [1].",

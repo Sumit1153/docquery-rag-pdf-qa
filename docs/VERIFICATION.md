@@ -6,9 +6,9 @@ Run `python -m pytest -q`. Offline tests check PDF extraction, page numbers, sen
 
 ## Live verification (requires your own API key and Docker)
 
-1. `Copy-Item .env.example .env`; put a real `GEMINI_API_KEY` in `.env`.
+1. `Copy-Item .env.example .env`; choose `MODEL_PROVIDER` in `.env` (Gemini also needs a real `GEMINI_API_KEY`; Ollama needs both models pulled).
 2. `docker compose up --build` and open http://127.0.0.1:8000.
-3. Check `/api/health` for `database: connected` and `gemini_configured: true`.
+3. Check `/api/health` for `database: connected` and `model_ready: true`.
 4. Upload `sample_data/team_handbook.pdf`.
 5. Ask "How many days per week can employees work remotely?". Expect an answer mentioning **three days**, with **page 1** listed as a source.
 6. Ask "When must travel reimbursements be submitted?". Expect **30 days**, with **page 2** as a source.

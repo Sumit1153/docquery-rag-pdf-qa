@@ -19,16 +19,20 @@ CREATE TABLE IF NOT EXISTS chunks (
     page_number INTEGER NOT NULL,
     chunk_index INTEGER NOT NULL,
     content TEXT NOT NULL,
-    embedding VECTOR(3072) NOT NULL,
+    embedding VECTOR({dimensions}) NOT NULL,
     UNIQUE(document_id, page_number, chunk_index)
 );
 CREATE INDEX IF NOT EXISTS chunks_document_idx ON chunks(document_id);
 """
 
 
-def as_vector(values: list[float]) -> str:
-    if len(values) != 3072:
-        raise ValueError("Embedding must contain 3072 floats")
+def schema_sql(dimensions: int) -> str:
+    return SCHEMA.replace("{dimensions}", str(int(dimensions)))
+
+
+def as_vector(values: list[float], dimensions: int = 3072) -> str:
+    if len(values) != dimensions:
+        raise ValueError(f"Embedding must contain {dimensions} floats")
     import math
     if any(not math.isfinite(value) for value in values):
         raise ValueError("Embedding contains non-finite values")
@@ -36,8 +40,9 @@ def as_vector(values: list[float]) -> str:
 
 
 class Repository:
-    def __init__(self, database_url: str):
+    def __init__(self, database_url: str, dimensions: int = 3072):
         self.database_url = database_url
+        self.dimensions = dimensions
         self._ready = False
 
     def _connect(self):
@@ -48,7 +53,12 @@ class Repository:
         if self._ready:
             return
         with self._connect() as conn:
-            conn.execute(SCHEMA)
+            conn.execute(schema_sql(self.dimensions))
+            size = conn.execute("SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass "
+                                "AND attname = 'embedding'").fetchone()[0]
+        if size != self.dimensions:
+            raise ValueError("Saved PDFs use a different embedding model. To start again, which deletes "
+                             "all saved PDFs, run: docker compose down -v")
         self._ready = True
 
     def ping(self) -> None:
@@ -97,14 +107,14 @@ class Repository:
                 cur.execute(
                     "INSERT INTO chunks (document_id, page_number, chunk_index, content, embedding) "
                     "VALUES (%s, %s, %s, %s, %s::vector)",
-                    (doc["id"], chunk.page, chunk.index, chunk.content, as_vector(vector)),
+                    (doc["id"], chunk.page, chunk.index, chunk.content, as_vector(vector, self.dimensions)),
                 )
             return doc
 
     def search(self, vector: list[float], *, document_id: str | None = None, limit: int = 3) -> list[dict]:
         from psycopg.rows import dict_row
         self.ensure_schema()
-        v = as_vector(vector)
+        v = as_vector(vector, self.dimensions)
         with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 "SELECT c.document_id, d.filename, c.page_number AS page, "
@@ -128,4 +138,5 @@ class Repository:
 @lru_cache
 
 def get_repository() -> Repository:
-    return Repository(get_settings().database_url)
+    settings = get_settings()
+    return Repository(settings.database_url, settings.embedding_dimensions)

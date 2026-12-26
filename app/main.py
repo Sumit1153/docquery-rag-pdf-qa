@@ -6,25 +6,25 @@ from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from .config import get_settings, Settings
-from .gemini_client import GeminiError, GeminiService
+from .llm import ModelError, create_model, setup_problem
 from .pdf_processing import PDFError
 from .repository import Repository, get_repository
 from .schemas import AskRequest, AskResponse, DocumentOut, HealthOut
 from .service import DocQuery
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="DocQuery — RAG PDF Q&A", version="1.0.0", description="Upload PDFs and ask cited questions using Gemini and PostgreSQL/pgvector.")
+app = FastAPI(title="DocQuery — RAG PDF Q&A", version="1.0.0", description="Upload PDFs and ask cited questions using Ollama or Gemini and PostgreSQL/pgvector.")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 @lru_cache
 
-def get_gemini() -> GeminiService:
-    return GeminiService(get_settings())
+def get_model():
+    return create_model(get_settings())
 
 
 def get_service(repo: Repository = Depends(get_repository), settings: Settings = Depends(get_settings)) -> DocQuery:
-    return DocQuery(settings, repo, get_gemini())
+    return DocQuery(settings, repo, get_model())
 
 
 @app.get("/", include_in_schema=False)
@@ -39,8 +39,10 @@ def health(repo: Repository = Depends(get_repository), settings: Settings = Depe
         database = "connected"
     except Exception:
         database = "unavailable"
-    return {"status": "ok" if database == "connected" and settings.gemini_api_key else "setup_required",
-            "database": database, "gemini_configured": bool(settings.gemini_api_key)}
+    problem = setup_problem(settings)
+    return {"status": "ok" if database == "connected" and not problem else "setup_required",
+            "database": database, "provider": settings.model_provider,
+            "model_ready": not problem, "model_problem": problem}
 
 
 @app.get("/api/documents", response_model=list[DocumentOut])
@@ -59,11 +61,11 @@ async def upload_document(file: UploadFile = File(...), repo: Repository = Depen
     if len(data) > settings.max_pdf_mb * 1024 * 1024:
         raise HTTPException(413, f"PDF must be at most {settings.max_pdf_mb} MB.")
     try:
-        service = DocQuery(settings, repo, get_gemini())
+        service = DocQuery(settings, repo, get_model())
         return service.ingest(file.filename or "", data)
     except (ValueError, PDFError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    except GeminiError as exc:
+    except ModelError as exc:
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(503, "Upload failed. Check database availability and server logs.") from exc
@@ -84,10 +86,10 @@ def delete_document(document_id: UUID, repo: Repository = Depends(get_repository
 @app.post("/api/ask", response_model=AskResponse)
 def ask(body: AskRequest, repo: Repository = Depends(get_repository), settings: Settings = Depends(get_settings)):
     try:
-        return DocQuery(settings, repo, get_gemini()).ask(body.question, str(body.document_id) if body.document_id else None)
+        return DocQuery(settings, repo, get_model()).ask(body.question, str(body.document_id) if body.document_id else None)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except GeminiError as exc:
+    except ModelError as exc:
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(503, "Question failed. Check database availability and server logs.") from exc

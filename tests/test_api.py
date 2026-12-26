@@ -2,7 +2,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from app.config import get_settings
-from app.main import app, get_gemini
+from app.main import app, get_model
 from app.repository import get_repository
 from app.service import DocQuery
 
@@ -11,7 +11,7 @@ from app.service import DocQuery
 def client(fake_repo, fake_gemini, settings, monkeypatch):
     app.dependency_overrides[get_repository] = lambda: fake_repo
     app.dependency_overrides[get_settings] = lambda: settings
-    monkeypatch.setattr("app.main.get_gemini", lambda: fake_gemini)
+    monkeypatch.setattr("app.main.get_model", lambda: fake_gemini)
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
@@ -25,7 +25,8 @@ def test_home_served(client):
 
 def test_health(client):
     r = client.get("/api/health").json()
-    assert r == {"status": "ok", "database": "connected", "gemini_configured": True}
+    assert r == {"status": "ok", "database": "connected", "provider": "gemini",
+                 "model_ready": True, "model_problem": ""}
 
 
 def test_start_empty(client):

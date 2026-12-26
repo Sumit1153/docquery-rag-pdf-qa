@@ -36,7 +36,7 @@ Exact nearest-neighbor search scans the eligible rows. This keeps full-precision
 - **Grounding instruction:** The prompt tells the LLM to answer only from the passages. Hallucinations cannot be fully prevented by this prompt.
 - **Duplicate uploads:** SHA-256 identity prevents redundant embedding for identical PDFs.
 - **Upload safety:** Only `.pdf` files with a PDF header; at most 10 MB, 30 pages, or 150 chunks. No OCR, antivirus, malware sandbox, or authentication.
-- **Privacy:** Extracted PDF text is sent to Google's Gemini API for embeddings and answering. Do not upload sensitive documents without authorization.
+- **Privacy:** With `MODEL_PROVIDER=ollama`, text stays on this computer. With Gemini, extracted PDF text is sent to Google's Gemini API for embeddings and answering. Do not upload sensitive documents without authorization.
 - **Cost and latency:** Gemini API requests may use paid quota and take time. API rate limits / quotas apply.
 - **Operations:** This is a local portfolio application. Before public deployment add accounts and authorization, per-user data isolation, encrypted secrets, background embedding jobs, database migrations, retries, observability, and abuse controls.
 

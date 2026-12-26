@@ -37,11 +37,11 @@ function showResult(title, message, error = false) {
 async function refreshHealth() {
   try {
     const health = await request("/api/health");
-    const online = health.database === "connected" && health.gemini_configured;
+    const online = health.database === "connected" && health.model_ready;
     $("status-icon").classList.toggle("online", online);
     $("status-title").textContent = online ? "System ready" : "Setup required";
-    $("status-subtitle").textContent = !health.gemini_configured ? "Add GEMINI_API_KEY in .env" :
-      health.database !== "connected" ? "Start PostgreSQL database" : "Gemini + database connected";
+    $("status-subtitle").textContent = health.database !== "connected" ? "Start PostgreSQL database" :
+      !health.model_ready ? health.model_problem : `${health.provider === "ollama" ? "Ollama" : "Gemini"} + database connected`;
   } catch {
     $("status-title").textContent = "Server unavailable";
     $("status-subtitle").textContent = "Restart the API server";
@@ -108,7 +108,8 @@ async function ask() {
       body: JSON.stringify({ question, document_id: $("document-select").value || null }) });
     const root = showResult("Answer from your documents", result.answer);
     const meta = document.createElement("p"); meta.className = "meta";
-    meta.textContent = `${result.retrieval_count} matching passage(s) · ${result.latency_ms} ms`;
+    meta.textContent = `${result.retrieval_count} matching passage(s) · ${result.latency_ms} ms` +
+      (result.trace?.length ? ` · Self-RAG on, ${result.trace.length} attempt(s)` : "");
     root.append(meta);
     if (result.sources.length) {
       const grid = document.createElement("div"); grid.className = "source-grid";

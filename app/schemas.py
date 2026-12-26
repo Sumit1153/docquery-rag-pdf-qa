@@ -26,14 +26,25 @@ class SourceOut(BaseModel):
     document_id: UUID
 
 
+class AttemptOut(BaseModel):
+    query: str
+    retrieved: int
+    relevant: int
+    supported: bool
+    useful: bool
+
+
 class AskResponse(BaseModel):
     answer: str
     sources: list[SourceOut]
     retrieval_count: int
     latency_ms: int
+    trace: list[AttemptOut] = Field(default_factory=list)  # empty when Self-RAG is off
 
 
 class HealthOut(BaseModel):
     status: str
     database: str
-    gemini_configured: bool
+    provider: str
+    model_ready: bool
+    model_problem: str = ""  # what to fix, empty when ready
